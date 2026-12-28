@@ -45,5 +45,6 @@
 
 ## 提交约定
 
-- 主要内容写在 `docs/`；站点静态资源放根 `assets/`；站点行为修改 `mkdocs.yml` 或 `hooks/`；不动 `references/` 镜像。
+- 章节文档写在 `docs/<章节>/`。配图等章节资源放在该章节自己的 `assets/` 目录，用相对路径引用，并同步维护 `assets/SOURCES.json`。
+- 仓库根目录的 `assets/` 仅放全站共用的样式、脚本、图标等资源。站点行为修改 `mkdocs.yml` 或 `hooks/`。不动 `references/` 镜像。
 - commit message 简洁描述新增/修改的文档或 lab。除非用户要求，不主动 commit / push。

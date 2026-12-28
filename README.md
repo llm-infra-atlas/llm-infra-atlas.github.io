@@ -60,6 +60,7 @@
 | 章节 | 你会读到什么 |
 | --- | --- |
 | [HPC · 集群与网络](docs/hpc/README.md) | GPU 硬件参数、roofline 模型、scale-up/scale-out 网络、集合通信、RDMA/IB verbs、大规模可靠性 |
+| [国产卡](docs/accelerator/README.md) | 对照 NVIDIA、昇腾 950 / 960、真武 M890 / V900 的[产品规格](docs/accelerator/README.md)、[微架构](docs/accelerator/01_microarchitecture.md)与[通信和互联](docs/accelerator/02_interconnect.md) |
 | [PyTorch](docs/torch/README.md) | 框架开发常用的底层 API：内存布局、autograd、distributed、CUDA stream/graph、compile、caching allocator |
 | [Profiling](docs/profiling/README.md) | 性能与显存观测：torch.profiler、显存 snapshot/memory_viz、Nsight Systems / Compute |
 | [CUDA & DSL](docs/cuda_dsl/README.md) | CUDA 编程基础与 Triton / CuTile / CuteDSL；GEMM+collective 通算融合的 tile/chunk 流水与 persistent kernel |

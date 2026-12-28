@@ -1,0 +1,174 @@
+[
+  {
+    "file": "nvidia_blackwell_ultra_sm_architecture.png",
+    "title": "Blackwell Ultra SM 架构",
+    "source": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+    "image_url": null,
+    "retrieved": null,
+    "sha256": "c88af82a2bcfd6e0e83f575df83a9ff1dee624edc5823a9edc0e3fb219250158",
+    "modification": null,
+    "recorded": "2026-10-28",
+    "provenance": "document_caption",
+    "figure_from_caption": "2",
+    "references": [
+      "docs/accelerator/01_microarchitecture.md"
+    ],
+    "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
+  },
+  {
+    "file": "ascend950-package.webp",
+    "title": "昇腾 950 的 AI die、I/O die、片上缓存与高速内存",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=12",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "45f2a9800026a157ce9e926cae69e6df3f64dfb9b17285da1424a06b60c4b7e2",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/01_microarchitecture.md"
+    ]
+  },
+  {
+    "file": "ascend950-aicore.webp",
+    "title": "一个昇腾 950 AI 子系统中的 Cube、两个 Vector 和各级 SRAM",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=17",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "02ff63777df2bb1792227154e06a272a38505d7bd0ca0d7decf0e2cc517fcf72",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/01_microarchitecture.md"
+    ]
+  },
+  {
+    "file": "fig2-1-m890-chip-arch.png",
+    "title": "真武 M890 的计算引擎、三级缓存、片上互联和 ICN 端口",
+    "source": "https://developer.t-head.cn/docs_center/doc_detail/index.html?projectId=48&chapterId=768",
+    "image_url": "https://thead-marketing-public.oss-cn-hangzhou.aliyuncs.com/1790766739069/37ca39e8b85560d9a9b6921f0ef1a947/fig2-1-m890-chip-arch.png",
+    "retrieved": "2026-12-28",
+    "sha256": "a1c232f196f3cd3c792c9794e1a22436db16756cff2bb5765c7eada8a0548da2",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/01_microarchitecture.md"
+    ]
+  },
+  {
+    "file": "ascend950-cv.webp",
+    "title": "昇腾 950 在 Cube 的 L1 和 L0C 与两侧 Unified Buffer 间传递数据",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=22",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "fa118f40e22216cce3e7bbcc1b227f250793832689d434a1f070b95c5b89b576",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/01_microarchitecture.md"
+    ]
+  },
+  {
+    "file": "nvlink5.png",
+    "title": "GB200 的每颗 GPU 分别接入 18 个 NVLink Switch",
+    "source": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/network-fabrics.html",
+    "image_url": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/_images/image9.png",
+    "retrieved": "2026-12-28",
+    "sha256": "a41b1ba567d75a1ab0b7eb5c9ded52fd73702be66228d4625dd0f3dcf2c413a1",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "fig7-2-icn64-topology.png",
+    "title": "平头哥 ICN64 中八台服务器的 PPU 接入同一交换层",
+    "source": "https://developer.t-head.cn/docs_center/doc_detail/index.html?projectId=48&chapterId=768",
+    "image_url": "https://thead-marketing-public.oss-cn-hangzhou.aliyuncs.com/1790766739387/4e320f148b920a48f66cfd1e2709a9e3/fig7-2-icn64-topology.png",
+    "retrieved": "2026-12-28",
+    "sha256": "6a4fb8ec3786b6f2fb4b74cc009541e5fa980a367bae2a6c9458bcf608cca49a",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "fig7-1-ring-network-oam8.png",
+    "title": "真武 OAM8 的四组环形连接",
+    "source": "https://developer.t-head.cn/docs_center/doc_detail/index.html?projectId=48&chapterId=768",
+    "image_url": "https://thead-marketing-public.oss-cn-hangzhou.aliyuncs.com/1790766739231/dd29ba89230febcf7ad3cc0221f01599/fig7-1-ring-network-oam8.png",
+    "retrieved": "2026-12-28",
+    "sha256": "b19011d457a448884a3ac54e029a8cdd36d25f6f0a74573ea456879d76be33ae",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "fig7-3-icn1024-topology.png",
+    "title": "真武 ICN 1024 的两级交换网络与分组上联",
+    "source": "https://developer.t-head.cn/docs_center/doc_detail/index.html?projectId=48&chapterId=768",
+    "image_url": "https://thead-marketing-public.oss-cn-hangzhou.aliyuncs.com/1790766739549/9db8c6ac0f6ecfd3a3cef1cbe60328e5/fig7-3-icn1024-topology.png",
+    "retrieved": "2026-12-28",
+    "sha256": "cd919250d5ba14af2d60323eb6892bb6d939d19b06db2f0677032c3aae3dcd9a",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "ascend950-superpod.webp",
+    "title": "昇腾 950 芯片直连、组内交换和跨组交换的混合拓扑",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=36",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "0b6b133f13da3faf9d459f70f8a2a84e65908319a721b4c0529181647d100acb",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "ascend950-load-store.webp",
+    "title": "昇腾 UB Memory 由核心发出读写请求，远端进行地址转换和权限校验",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=32",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "7882a0631cd25e078b21c658dbe95c28e5ca6050cfdd79321c6364fa66e2443c",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "ascend950-urma.webp",
+    "title": "昇腾 URMA 的队列、Doorbell 与远端内存搬运",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=31",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "867e0d62f2f2322547d8f7d4b6a3241729e65503cc0ecf5bbc2bd6a6193f4c5d",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "ascend950-ccu.webp",
+    "title": "昇腾 CCU 的任务管理、数据暂存、归约单元与 URMA",
+    "source": "https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=33",
+    "image_url": null,
+    "retrieved": "2026-12-28",
+    "sha256": "73893f14ac3cd3554971324cc39b1f5bf0823ab5a9e633dceda09a7e3e38fa53",
+    "modification": "PDF image extracted with soft mask on white, scaled to fit 1750×1450, encoded as WebP",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  },
+  {
+    "file": "gb-net.png",
+    "title": "八个 GB200 机柜组成的计算网络，展示四条 rail 和 spine",
+    "source": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/network-fabrics.html",
+    "image_url": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/_images/image10.png",
+    "retrieved": "2026-12-28",
+    "sha256": "4e244b3c92088771820212f125821acf104d628a4a27d9983f67d7ed81b3e5c3",
+    "modification": "none (upstream bytes match)",
+    "references": [
+      "docs/accelerator/02_interconnect.md"
+    ]
+  }
+]

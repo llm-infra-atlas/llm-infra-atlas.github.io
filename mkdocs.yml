@@ -162,6 +162,10 @@ nav:
           - RDMA / IB verbs: hpc/03_rdma_ib_verbs.md
           - Collectives: hpc/04_collectives.md
           - Reliability: hpc/05_reliability_at_scale.md
+      - 国产卡:
+          - accelerator/README.md
+          - 微架构: accelerator/01_microarchitecture.md
+          - 通信与互联: accelerator/02_interconnect.md
       - PyTorch:
           - torch/README.md
           - Tensor / memory layout: torch/01_tensor_memory_layout.md
