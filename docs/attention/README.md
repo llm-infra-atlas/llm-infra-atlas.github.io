@@ -19,7 +19,7 @@ flowchart TB
     Q --> K
     subgraph M["mechanism 侧：改定义本身"]
         M1["head 共享与低秩<br/>MHA → MQA → GQA → MLA"]
-        M2["sparse：选择性跳过<br/>SWA → NSA → DSA / CSA"]
+        M2["sparse：选择性跳过<br/>SWA → NSA → DSA / CSA / MSA2"]
         M3["linear：固定大小状态<br/>GLA → GDN → KDA"]
     end
     subgraph K["kernel 侧：定义不变，怎么算快"]
@@ -37,7 +37,7 @@ flowchart TB
 
 | 子目录 | 主题 | 状态 |
 |---|---|---|
-| [Attention 机制](./mechanisms/README.md) | attention 机制：MHA/MQA/GQA/MLA、位置编码与数值稳定、sparse（SWA → NSA → DSA/CSA）、linear（GLA → GDN → KDA）、门控与 hybrid | 成稿 |
+| [Attention 机制](./mechanisms/README.md) | attention 机制：MHA/MQA/GQA/MLA、位置编码与数值稳定、sparse（SWA、NSA、DSA/CSA、[MSA 与 MSA2](./mechanisms/05_sparse_dsa_frontier.md#msa)）、linear（GLA → GDN → KDA）、门控与 hybrid | 成稿 |
 | [FlashAttention](./fa/README.md) | FlashAttention 系列：IO-awareness / online softmax、FA2 并行、FA3 Hopper 异步、FA4 CuTe-DSL 与 API；稀疏（NSA/MoBA/DSA）与线性（`fla` chunkwise）的 flash 变体 | 成稿 |
 
 ## 阅读顺序

@@ -205,7 +205,7 @@ $$
 
 ## 4. DSA：token 级选择 + MQA 共享
 
-机制在 [05 · sparse 路线（三）：DSA 与 DeepSeek-V4 的 CSA/HCA](../mechanisms/05_sparse_dsa_frontier.md)。`fla` 只提供参考实现 [[fla:fla/ops/dsa/naive.py]]；生产路径是 DeepSeek 的 FlashMLA / DeepGEMM。
+机制在 [05 · sparse 路线（三）：动态索引与 KV 压缩](../mechanisms/05_sparse_dsa_frontier.md)。`fla` 只提供参考实现 [[fla:fla/ops/dsa/naive.py]]；生产路径是 DeepSeek 的 FlashMLA / DeepGEMM。
 
 ### 4.1 参考实现
 
@@ -243,13 +243,13 @@ $$
 
 本仓库的 [[deepgemm:]] 是 GEMM 库本体，不含该 PR 的 indexer 路径；FlashMLA 也不在本地代码镜像中。读生产 kernel 需要去这两个上游。[[fla:fla/ops/dsa/README.md]] 把 NSA/MoBA/DSA/MSA 收成一张 2×2 表格，是目前最干净的 taxonomy，但代码只有 naive。
 
-IO-aware 论点在这里换了一种说法：token 级 gather 本身是不规则的，但 MLA 的 MQA mode 下整个模型共用一份 latent KV，一次 gather 被所有 head 摊薄。NSA 用「块连续加组一致」达到共享；DSA 用「一份 KV 加所有 head」达到共享。contiguity 不是目的，**一个 KV entry 被多少 query 共享**才是（[Attention 机制](../mechanisms/README.md) §4）。
+一次 token 级 gather 可能访问分散的地址。MLA 的 MQA mode 让同一层、同一 query 位置的所有 head 共享选中的 latent KV，每条记录可以被多个 head 复用。NSA 在 GQA 组内共享块列表，DSA 将共享范围扩大到所有主 query head。
 
-短 prefill 的特例：V3.2 在短序列上改走 masked MHA-mode 模拟 DSA——和 MLA 按阶段换算法是同一模式（[01 · 基础：MHA → MQA → GQA → MLA](../mechanisms/01_basics_head_sharing.md) §4.5）。kernel 侧就是「indexer 关掉、FA 开全」。
+[DeepSeek-V3.2 报告 §2.3](https://arxiv.org/abs/2512.02556) 提到，短 prefill 可以用 masked MHA 模拟 DSA。此时先计算规则的 QK 矩阵，再用选择结果和 causal mask 限制 softmax。只有当所有可见位置都在 top-k 预算内时，因果 mask 本身就足以表达选择结果。若仍有位置需要筛除，就必须保留对应的选择信息。[机制篇的手算示例](../mechanisms/05_sparse_dsa_frontier.md#dsa-example)对比了 gather 与 masked softmax 的输出。
 
 ### 4.3 CSA / HCA
 
-DeepSeek-V4 的 CSA 把 indexer 搬到压缩后的序列上（[05 · sparse 路线（三）：DSA 与 DeepSeek-V4 的 CSA/HCA](../mechanisms/05_sparse_dsa_frontier.md) §6），只改 indexer 的输入，不改 core。core attention 仍然是「gather + MQA FA」，多出来的是：
+DeepSeek-V4 的 CSA 把 indexer 搬到压缩后的序列上（[05 · sparse 路线（三）：动态索引与 KV 压缩](../mechanisms/05_sparse_dsa_frontier.md) §6），主分支也直接读取压缩后的 KV。核心算子仍可沿用 gather 与 MQA FlashAttention 的计算方式，另外需要处理以下变化。
 
 - 一道学出来的 token-level compressor（门控池化，不是 NSA 的 MLP `φ`）
 - indexer 在 $N/m$ 长度上跑，二次项再缩一档

@@ -7,8 +7,8 @@
 本章假设读者具备以下背景：
 
 - 知道 decoder-only Transformer 一层里有 attention、MLP、residual add、LayerNorm/RMSNorm 这几个模块就够了；identity mapping、Pre-LN / Post-LN、残差流宽度、depth-wise attention 这些概念，正文会陆续讲清楚。
-- attention 算子本身另有专门介绍，见 [Attention 总览](../attention/README.md)。
-- 残差 add 在 TP+SP 下是本地的 element-wise 操作，这一点会在 [序列并行如何用 AG+RS 替换 all-reduce](../parallel/02_tp_sp/03_sequence_parallel.md) 里再提到。
+- attention 算子本身另有专门介绍，见 [Attention 总览](../../attention/README.md)。
+- 残差 add 在 TP+SP 下是本地的 element-wise 操作，这一点会在 [序列并行如何用 AG+RS 替换 all-reduce](../../parallel/02_tp_sp/03_sequence_parallel.md) 里再提到。
 
 ---
 
@@ -104,10 +104,10 @@ AttnRes 论文提供了一个统一的视角：把更早的 Highway、标准 res
 
 | 现象 | 落在哪一章 | 说明 |
 |---|---|---|
-| 无 SP 时 LN / dropout / residual 的激活在 TP 各卡上复制 | [序列并行如何用 AG+RS 替换 all-reduce](../parallel/02_tp_sp/03_sequence_parallel.md) | SP 把它们按 seq 切开，残差 add 仍本地 |
+| 无 SP 时 LN / dropout / residual 的激活在 TP 各卡上复制 | [序列并行如何用 AG+RS 替换 all-reduce](../../parallel/02_tp_sp/03_sequence_parallel.md) | SP 把它们按 seq 切开，残差 add 仍本地 |
 | mHC 把 hidden 从 `[B,S,C]` 扩成 `[B,S,n,C]` | 本文 [`01`](./01_hyper_connections.md) | 激活显存与 PP 通信约 ×$n$；DeepSeek 用 fusion + selective recompute + DualPipe 把墙钟开销压到 6.7% |
 | AttnRes 要跨层保留历史 | 本文 [`02`](./02_attention_residual.md) | Full 是 $O(Ld)$，Block 是 $O(Nd)$；PP 用 cross-stage cache，推理用 online softmax 两阶段 |
-| 残差 add 的 arithmetic intensity | [Roofline model：性能上界的两道天花板](../hpc/00_roofline_model.md) | 典型 memory-bound；$n$ 流或跨层 gather 会进一步抬 I/O |
+| 残差 add 的 arithmetic intensity | [Roofline model：性能上界的两道天花板](../../hpc/00_roofline_model.md) | 典型 memory-bound；$n$ 流或跨层 gather 会进一步抬 I/O |
 
 全文反复强调的 forward/backward 对称性，落到这里就是：$\mathcal{A}$ 的 Jacobian 必须给梯度留一条不会被压死的路径。identity mapping 保证了 $\partial \mathbf{h}_L / \partial \mathbf{h}_l$ 里始终有一项恒等映射 $I$；mHC 靠「复合映射仍然是双随机矩阵」这条性质，保住了均值和谱范数不发散；AttnRes 则用 softmax 让各层竞争概率质量，避免梯度被早期层独占。
 

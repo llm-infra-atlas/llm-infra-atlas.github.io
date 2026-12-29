@@ -1,0 +1,80 @@
+[
+  {
+    "file": "arxiv/2502.05171_recurrent_depth.png",
+    "title": "Huginn 的输入注入与深度递归",
+    "source": "https://arxiv.org/abs/2502.05171v2",
+    "image_url": "https://arxiv.org/pdf/2502.05171v2#page=3",
+    "retrieved": "2026-12-28",
+    "sha256": "4fcff5b56a148ab46cf70ffb3eb3609332ce424302edec34064c06efdf6ac7c6",
+    "recorded": "2026-12-28",
+    "modification": "从论文 PDF 渲染并裁去页边及正文，保留原图。",
+    "provenance": "pdf_crop",
+    "arxiv_id": "2502.05171",
+    "figure_from_caption": "2",
+    "references": [
+      "docs/other_model_components/01_looped_transformer.md"
+    ]
+  },
+  {
+    "file": "glm_54.png",
+    "title": "GLM-5.4 的两轮计算与 KV 共享",
+    "source": "https://huggingface.co/zai-org/GLM-5.4",
+    "image_url": "https://raw.githubusercontent.com/zai-org/GLM-5/a53c22b66ea6eec7d76c8039b2db7c49236821ed/resources/model_54.png",
+    "retrieved": "2026-12-28",
+    "sha256": "3821845a24ba0c58993f04996727a6e1bcd7157289badcd1f728d2bf26043f54",
+    "recorded": "2026-12-28",
+    "modification": "无",
+    "provenance": "original_download_record",
+    "references": [
+      "docs/other_model_components/01_looped_transformer.md"
+    ]
+  },
+  {
+    "file": "arxiv/2601.07372_engram.png",
+    "title": "Engram 的多头查表与上下文门控",
+    "source": "https://arxiv.org/abs/2601.07372v2",
+    "image_url": "https://arxiv.org/pdf/2601.07372v2#page=3",
+    "retrieved": "2026-12-28",
+    "sha256": "d10951ac0efbbfd692faa26c7c0a4ee3c2528d065d2f7f7320a1f0d056a02a02",
+    "recorded": "2026-12-28",
+    "modification": "从论文 PDF 渲染并裁去页边及正文，保留原图。",
+    "provenance": "pdf_crop",
+    "arxiv_id": "2601.07372",
+    "figure_from_caption": "1",
+    "references": [
+      "docs/other_model_components/02_engram.md"
+    ]
+  },
+  {
+    "file": "arxiv/2601.07372_systems.png",
+    "title": "Engram 的训练分片与推理预取",
+    "source": "https://arxiv.org/abs/2601.07372v2",
+    "image_url": "https://arxiv.org/pdf/2601.07372v2#page=5",
+    "retrieved": "2026-12-28",
+    "sha256": "c4218e8b91e6dbf11d86567bd8c0711118354d8fca749123b0657f7c13e87687",
+    "recorded": "2026-12-28",
+    "modification": "从论文 PDF 渲染并裁去页边及正文，保留原图。",
+    "provenance": "pdf_crop",
+    "arxiv_id": "2601.07372",
+    "figure_from_caption": "2",
+    "references": [
+      "docs/other_model_components/02_engram.md"
+    ]
+  },
+  {
+    "file": "arxiv/2601.07372_allocation.png",
+    "title": "MoE 与 Engram 的参数分配实验",
+    "source": "https://arxiv.org/abs/2601.07372v2",
+    "image_url": "https://arxiv.org/pdf/2601.07372v2#page=7",
+    "retrieved": "2026-12-28",
+    "sha256": "65bd83f6fb2431925d5d5c2da798f0498906b517bd6461f6945fc743c6580092",
+    "recorded": "2026-12-28",
+    "modification": "从论文 PDF 渲染并裁去页边及正文，保留原图。",
+    "provenance": "pdf_crop",
+    "arxiv_id": "2601.07372",
+    "figure_from_caption": "3",
+    "references": [
+      "docs/other_model_components/02_engram.md"
+    ]
+  }
+]

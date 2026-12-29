@@ -26,7 +26,7 @@ $$
 \mathbf{h}_{l} = \mathbf{h}_{1} + \sum_{i=1}^{l-1} f_i(\mathbf{h}_i)
 $$
 
-这个更新式有几个值得留意的性质。它作用的维度是沿 hidden 维逐元素加，token 之间、batch 之间都不耦合，所以在 TP 下是本地操作；开了 SP 之后激活变成 `[S/TP, B, d]`，仍然是本地操作、零通信（见[序列并行如何用 AG+RS 替换 all-reduce](../parallel/02_tp_sp/03_sequence_parallel.md)）。它的可导性也很干净：add 对两路输入都是恒等 Jacobian，反向传播里 $\partial\mathcal{L}/\partial\mathbf{h}_l$ 会自动带上一路「不经过 $f$」的梯度。至于拷贝这件事则要小心：PyTorch 的 `out = x + y` 会物化一份新张量，实现里常写成 `x.add_(y)` 或者 fused 的 `residual + RMSNorm` kernel，否则每一层都多一次 HBM 往返。这也是框架 bug 高发点——如果 in-place 加完之后还被 autograd 当作输入使用，会破坏计算图。
+这个更新式有几个值得留意的性质。它作用的维度是沿 hidden 维逐元素加，token 之间、batch 之间都不耦合，所以在 TP 下是本地操作；开了 SP 之后激活变成 `[S/TP, B, d]`，仍然是本地操作、零通信（见[序列并行如何用 AG+RS 替换 all-reduce](../../parallel/02_tp_sp/03_sequence_parallel.md)）。它的可导性也很干净：add 对两路输入都是恒等 Jacobian，反向传播里 $\partial\mathcal{L}/\partial\mathbf{h}_l$ 会自动带上一路「不经过 $f$」的梯度。至于拷贝这件事则要小心：PyTorch 的 `out = x + y` 会物化一份新张量，实现里常写成 `x.add_(y)` 或者 fused 的 `residual + RMSNorm` kernel，否则每一层都多一次 HBM 往返。这也是框架 bug 高发点——如果 in-place 加完之后还被 autograd 当作输入使用，会破坏计算图。
 
 ![原版 Transformer 的 encoder/decoder 栈：每个 sublayer 外包一层 Add & Norm](assets/arxiv/1706.03762_transformer.png)
 

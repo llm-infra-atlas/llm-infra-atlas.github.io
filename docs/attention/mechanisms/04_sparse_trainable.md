@@ -238,7 +238,7 @@ for N in (8192, 16384, 32768, 65536):
 # N= 65536: cmp  4095 + sel 1024 + win 512 =  5631  (11.6x)   ← 精确复现论文 Table 4
 ```
 
-这个算术揭示了一件论文没有强调、但很关键的事实：**在长上下文下，NSA 的 decode 流量实际是由压缩分支（4095）主导的，而不是选择分支（1024）**。压缩分支是唯一一个仍会随 $N$ 线性增长的部分。**DeepSeek-V4 的 CSA 正是针对这一点做了改进**，做法是先压缩、再在压缩后的序列上做选择（[`05`](./05_sparse_dsa_frontier.md) §5）。
+这个算术揭示了一件论文没有强调、但很关键的事实：**在长上下文下，NSA 的 decode 流量实际是由压缩分支（4095）主导的，而不是选择分支（1024）**。压缩分支是唯一一个仍会随 $N$ 线性增长的部分。**DeepSeek-V4 的 CSA 正是针对这一点做了改进**，做法是先压缩、再在压缩后的序列上做选择（[`05`](./05_sparse_dsa_frontier.md) §6）。
 
 下面是 prefill/训练阶段的加速数据（相对 Triton FlashAttention-2，Fig 6）：
 
@@ -389,4 +389,4 @@ InfLLM-V2 ── 零参数 + dense/sparse 可切 ──► 直击 NSA 的两个�
 
 ---
 
-下一篇：[05 · sparse 路线（三）：DSA 与 DeepSeek-V4 的 CSA/HCA](./05_sparse_dsa_frontier.md)。这一篇会讲 DSA 的 lightning indexer、两阶段 KL 蒸馏，以及 DeepSeek-V4「先压缩再选择」的设计。
+下一篇 [05 · sparse 路线（三）：动态索引与 KV 压缩](./05_sparse_dsa_frontier.md) 从 DSA 的 lightning indexer 和两阶段 KL 蒸馏出发，比较 DeepSeek、Qwen 与 MiniMax 如何选择和压缩历史 KV。

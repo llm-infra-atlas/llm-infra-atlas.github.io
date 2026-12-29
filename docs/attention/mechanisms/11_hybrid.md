@@ -235,17 +235,18 @@ Kimi：   from scratch 训练 hybrid
 | **代表** | MLA（DeepSeek-V2/V3、Kimi K2） | NSA → DSA → CSA/HCA | GLA → GDN → **KDA**（Kimi Linear/K3） |
 | **共同结局** | 都进了 hybrid | 都进了 hybrid | 都进了 hybrid |
 
-最后一行是全章的结论。2026 年的实际情况是：MLA 提供了廉价的全局层、sparse 和 linear 各自提供了廉价的多数层，而 NoPE 让它们能干净地拼在一起。没有哪条路线单独赢了——赢的是「按层混合」这个想法本身。
-
-而三条路线共享同一个更深的教训，值得作为本章的结尾：**机制改动必须从预训练第一步就在场。** NSA 的原生训练论据、DSA 的两阶段蒸馏、MiniMax 的转换失败、Kimi 的从头训成功——四份证据指向同一个方向。attention 机制不是一个可以事后替换的算子，它塑造了模型内部信息流的全部结构。
-
----
-
-回到 [Attention 机制](./README.md) 看完整的地图与账本表。kernel 侧的实现在 [05 · Flash Sparse Attention](../fa/05_flash_sparse_attention.md)（稀疏）与 [06 · Flash Linear Attention](../fa/06_flash_linear_attention.md)（线性，逐行对齐 [[fla:]]）。
-
+这些实验的训练起点不同。Kimi Linear 从预训练阶段就采用混合架构，DSA 则通过专门的 indexer 训练将已有的模型转换为稀疏模型。判断能否迁移时，需要同时检查原有权重能保留多少、需要什么监督信号，以及转换后还有多少训练预算。
 
 ## 8. 从交替层到共享历史
 
-近期 hybrid 的变化不只在层比例：Qwen3.8-Flash-Next 将 GDN/full 的全局分支替换为 QSA；DeepSeek-V4.1 把 encoder 与 decoder 分段，并用 CSA2 共享不同层的 KV 和索引。前者改变被访问的 token 集合，后者还改变历史表示由哪一层产生。模型与版本的核验入口见[模型速览](../../frontier_open_models.md)。
+原来每四层中的全局层通常会完整读取历史 KV。现在可以保留这一层的位置，只改变它实际读到的集合。
+
+| 模型 | 固定状态层 | 检索层 | 检索范围 |
+|---|---|---|---|
+| Kimi K3 | 69 KDA | 24 Gated MLA | 完整历史 |
+| [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) | 69 KDA | 24 Gated DSA | 至多 2048 个位置 |
+| [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | 30 Gated DeltaNet | 10 QSA | 至多 512 个 4-token 块 |
+
+另外两种变化涉及历史的来源。DeepSeek-V4.1 的 CSA2 让多层使用同一层产生的 KV，[GLM-5.4](../../other_model_components/01_looped_transformer.md) 让第二轮使用第一轮的稀疏历史。MiniMax-M4 的 [MSA2](05_sparse_dsa_frontier.md#msa) 则提前两层计算索引，每层仍有自己的 KV。提前调度、共享索引和共享 KV 对常驻容量的影响各不相同。
 
 [下一篇：跨层 KV 共享与 YOCO](./12_cross_layer_kv_yoco.md)会从 cache 的层数因子推导这种结构，并区分省存储、减少 prefill 计算与减少 decode 读取三种不同收益。

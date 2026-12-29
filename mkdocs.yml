@@ -18,7 +18,7 @@ nav:
               - 位置编码与数值稳定: attention/mechanisms/02_position_and_stability.md
               - sparse 路线（一）：静态稀疏与推理期动态稀疏: attention/mechanisms/03_sparse_static.md
               - sparse 路线（二）：可训练稀疏: attention/mechanisms/04_sparse_trainable.md
-              - sparse 路线（三）：DSA / CSA / HCA: attention/mechanisms/05_sparse_dsa_frontier.md
+              - sparse 路线（三）：动态索引与 KV 压缩: attention/mechanisms/05_sparse_dsa_frontier.md
               - linear 路线（一）：三种计算形式: attention/mechanisms/06_linear_foundation.md
               - linear 路线（二）：衰减机制: attention/mechanisms/07_linear_decay_gating.md
               - linear 路线（三）：delta rule / DPLR: attention/mechanisms/08_linear_delta_rule.md
@@ -54,11 +54,6 @@ nav:
           - 异构与 stage 解耦: multimodal/06_heterogeneity_and_disaggregation.md
           - 变长输入与负载均衡: multimodal/07_variable_length_load_balancing.md
           - 冗余、显存与缓存: multimodal/08_caching_redundancy_memory.md
-      - Residual:
-          - residual/README.md
-          - Identity skip 与 Norm 放置: residual/00_identity_skip_and_norm.md
-          - Hyper-Connections / mHC: residual/01_hyper_connections.md
-          - Attention residuals: residual/02_attention_residual.md
       - Speculative Decoding:
           - speculative_decoding/README.md
           - Decode 瓶颈: speculative_decoding/00_decode_bottleneck.md
@@ -69,6 +64,15 @@ nav:
           - EAGLE: speculative_decoding/05_eagle.md
           - DFlash / DSpark: speculative_decoding/06_dflash_dspark.md
           - Speculative serving: speculative_decoding/07_serving.md
+      - 其他模型组件:
+          - other_model_components/README.md
+          - Residual:
+              - other_model_components/residual/README.md
+              - Identity skip 与 Norm 放置: other_model_components/residual/00_identity_skip_and_norm.md
+              - Hyper-Connections / mHC: other_model_components/residual/01_hyper_connections.md
+              - Attention residuals: other_model_components/residual/02_attention_residual.md
+          - Looped Transformer: other_model_components/01_looped_transformer.md
+          - Engram: other_model_components/02_engram.md
   - 训推系统:
       - 并行策略:
           - parallel/README.md
@@ -299,6 +303,9 @@ extra:
     deepseek-harness:
       url: https://github.com/deepseek-ai/deepseek-harness
       commit: 99f6f02fecdb7dff40c3fbc9470f5907c29f74ca
+    engram:
+      url: https://github.com/deepseek-ai/Engram
+      commit: fb7f84a21f91223715394a33a1dc24bbfb7f788e
     fla:
       url: https://github.com/fla-org/flash-linear-attention
       commit: 1b74d1e0a71070d642b47385f86b86cc45d56324

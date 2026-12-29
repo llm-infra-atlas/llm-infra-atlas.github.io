@@ -150,7 +150,7 @@ Kimi K3 §5.2.2 还补充了一点：block 表示只在块边界物化一次；A
 
 ### 4.2 推理：两阶段与 online softmax
 
-由于伪 query 和 $F$ 是解耦的，一块里的 inter-block attention 可以先批量算完（这是 Phase 1，读缓存的 $\{\mathbf{b}_0,\ldots,\mathbf{b}_{n-1}\}$），再和块内部分和用 online softmax 合成（这是 Phase 2）。这和 FlashAttention 的 online softmax 其实是同一个递推关系，只是「块」从序列维换成了深度维（见[IO-awareness、online softmax 与 tiling](../attention/fa/01_io_awareness_online_softmax.md)）。
+由于伪 query 和 $F$ 是解耦的，一块里的 inter-block attention 可以先批量算完（这是 Phase 1，读缓存的 $\{\mathbf{b}_0,\ldots,\mathbf{b}_{n-1}\}$），再和块内部分和用 online softmax 合成（这是 Phase 2）。这和 FlashAttention 的 online softmax 其实是同一个递推关系，只是「块」从序列维换成了深度维（见[IO-awareness、online softmax 与 tiling](../../attention/fa/01_io_awareness_online_softmax.md)）。
 
 Kimi K3 在 kernel 层面的做法是：prefill 阶段，block 表示走 SP，不在每个 TP rank 上复制一份，AttnRes 插在 reduce-scatter 与 all-gather 之间，每个 token 的 block 表示只落在一张卡上；decode 阶段，inter-block kernel 丢到 side stream 上和主计算重叠，intra-block 与 RMSNorm 融合进前面的 TP all-reduce。
 
@@ -199,4 +199,4 @@ DAR（2026, [arXiv:2607.18730](https://arxiv.org/abs/2607.18730)）明确指出�
 
 选型时可以凭这样的直觉：如果需要加宽「当前状态」，并且能接受 $n$ 倍的激活与 PP 通信，选 mHC（DeepSeek 已经把开销压到了 +6.7%）；如果需要随机访问过去的各层，又不想把 hidden 扩大 $n$ 倍，选 Block AttnRes（通信从 $O(Ld)$ 降到 $O(Nd)$，K3 选了 $N=8$）。这两条方向本身是正交的，把它们叠在一起的证据目前只有 DAR 这种小规模曲线。
 
-下一篇：回到[Residual —— 深度方向的信息通道](./README.md)的对照表，或者去[Attention 总览](../attention/README.md)看 $F$ 内部的 attention 算子。残差改的是层间拓扑，不会替代 FlashAttention / MLA / KDA 这些机制。
+下一篇：回到[Residual —— 深度方向的信息通道](./README.md)的对照表，或者去[Attention 总览](../../attention/README.md)看 $F$ 内部的 attention 算子。残差改的是层间拓扑，不会替代 FlashAttention / MLA / KDA 这些机制。

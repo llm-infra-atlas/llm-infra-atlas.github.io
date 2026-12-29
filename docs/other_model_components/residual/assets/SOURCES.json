@@ -12,7 +12,7 @@
     "arxiv_id": "1512.03385",
     "figure_from_caption": "2",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -29,7 +29,7 @@
     "arxiv_id": "1603.05027",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -50,7 +50,7 @@
       "checked": "2026-10-28"
     },
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。"
   },
@@ -71,7 +71,7 @@
       "checked": "2026-10-28"
     },
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。"
   },
@@ -87,7 +87,7 @@
     "provenance": "document_caption",
     "arxiv_id": "2103.17239",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -103,7 +103,7 @@
     "provenance": "document_caption",
     "arxiv_id": "2203.00555",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -119,7 +119,7 @@
     "provenance": "document_caption",
     "arxiv_id": "2304.14802",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -136,7 +136,7 @@
     "arxiv_id": "2402.02622",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/02_attention_residual.md"
+      "docs/other_model_components/residual/02_attention_residual.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -153,7 +153,7 @@
     "arxiv_id": "2409.19606",
     "figure_from_caption": "2",
     "references": [
-      "docs/residual/01_hyper_connections.md"
+      "docs/other_model_components/residual/01_hyper_connections.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -170,7 +170,7 @@
     "arxiv_id": "2409.19606",
     "figure_from_caption": "4",
     "references": [
-      "docs/residual/01_hyper_connections.md"
+      "docs/other_model_components/residual/01_hyper_connections.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -187,7 +187,7 @@
     "arxiv_id": "2410.17897",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/02_attention_residual.md"
+      "docs/other_model_components/residual/02_attention_residual.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -204,7 +204,7 @@
     "arxiv_id": "2502.02732",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/00_identity_skip_and_norm.md"
+      "docs/other_model_components/residual/00_identity_skip_and_norm.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -226,7 +226,7 @@
       "mean_absolute_error": 0.005355
     },
     "references": [
-      "docs/residual/02_attention_residual.md"
+      "docs/other_model_components/residual/02_attention_residual.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。"
   },
@@ -243,7 +243,7 @@
     "arxiv_id": "2512.24880",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/README.md"
+      "docs/other_model_components/residual/README.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -260,7 +260,7 @@
     "arxiv_id": "2512.24880",
     "figure_from_caption": "3",
     "references": [
-      "docs/residual/01_hyper_connections.md"
+      "docs/other_model_components/residual/01_hyper_connections.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -277,7 +277,7 @@
     "arxiv_id": "2512.24880",
     "figure_from_caption": "3",
     "references": [
-      "docs/residual/01_hyper_connections.md"
+      "docs/other_model_components/residual/01_hyper_connections.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -294,7 +294,7 @@
     "arxiv_id": "2606.19348",
     "figure_from_caption": "2",
     "references": [
-      "docs/residual/01_hyper_connections.md"
+      "docs/other_model_components/residual/01_hyper_connections.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -311,7 +311,7 @@
     "arxiv_id": "2607.18730",
     "figure_from_caption": "1",
     "references": [
-      "docs/residual/02_attention_residual.md"
+      "docs/other_model_components/residual/02_attention_residual.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   },
@@ -328,7 +328,7 @@
     "arxiv_id": "2607.24653",
     "figure_from_caption": "2",
     "references": [
-      "docs/residual/02_attention_residual.md"
+      "docs/other_model_components/residual/02_attention_residual.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
   }

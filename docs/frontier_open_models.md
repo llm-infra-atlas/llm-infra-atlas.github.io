@@ -1,71 +1,63 @@
 # 01 · 前沿开源模型架构速览
 
-本文按模型的结构变化整理开放权重模型：先统一参数、上下文与发布口径，再比较主要 family，最后把新增机制连接到 attention、MoE 和 serving 章节。模型名称升级不一定意味着骨架改变；同一个 family 里的 Flash 版本也可能采用独立架构。
+读一个新 checkpoint，可以先看哪些权重需要常驻，再看每个 token 要经过多少次计算，最后看长上下文下哪些状态必须保留。沿着这三条线，GLM-5.4 的循环层、DeepSeek 的 Engram 和 MiniMax 的 MSA2 分别改变了不同的开销。
 
-**核验日期：2026-10-28。** 最新增补以官方 model card、技术报告与发布仓库为依据；历史表保留用于架构对照，不作为实时性能榜单。API 产品、开放 checkpoint、base/instruct、RL/distillation 版本分别标注，不从托管服务的上下文或能力反推开放权重配置。
+**本轮核验截至 2026-12-28。** 近期发布以官方模型卡、开放配置与技术报告为依据。下文将已开放的 checkpoint 与仅有报告或产品公告的型号分开标注，历史型号用于对照架构演进。
 
 ---
 
 ## 0. 参数口径
 
-读参数时先分清三个量，后面所有表都按这套口径：
-
-| 量 | 它决定什么 | 不是什么 |
+| 指标 | 比较前先确认 | 典型例子 |
 |---|---|---|
-| **total params** | 权重占显存、EP 切分规模 | 单 token 算力 |
-| **active params** | 单 token 的 matmul 量、decode 延迟下限 | 「模型有多大」 |
-| **context** | KV / 压缩状态的长度开销 | 训练时一定见过这么长 |
+| Total parameters | 是否另计记忆表、视觉 encoder 和 draft | Qwen4-35B-A3B 另列 20B n-gram 与 2B MTP |
+| Active parameters | 是 prefill 还是 decode，是否重复执行同一组参数 | DeepSeek-V4.1-Flash 分列两个阶段，GLM-5.4 复用中段权重 |
+| 层数 | 按物理层还是执行次数，是否包含 MTP | GLM-5.4 的文本主干有 78 层，执行 106 次层计算 |
+| Context | 原生长度、扩展长度或服务上限，哪些层保留历史 | Kimi K3.1 Pro 的 KDA 层与 Gated DSA 层采用不同的状态表示 |
+| 精度 | 分清训练、发布权重、激活和 KV 的格式 | expert 权重量化可以节省权重显存，KV 容量需另算 |
 
-MoE 写成 `E=256, k=8, shared=1`：每层 256 个 routed expert，每 token 选 8 个，外加始终激活的 shared expert。`A` 记法（如 `235B-A22B`）表示 total–activated。
-
-截至本次核验，值得对照的设计方向包括：
-
-1. 大模型经常使用细粒度 MoE，但 total、active 与权重显存仍是不同指标；n-gram/Engram 等条件记忆还引入额外参数口径。
-2. 长上下文通过 sparse、linear、窗口、序列压缩与跨层 KV 共享等多种方法降本。固定压缩率和 sparse selection 通常只降低系数，KV 仍可随长度线性增长。
-3. Hybrid 不只意味着 linear/full 交替，也包括 linear/sparse、window/global，以及分成 producer/consumer 两段的 causal encoder-decoder。
-4. MTP 与其他 speculative decoder 越来越常见，但有些模型采用独立训练的 draft，不应统一记成 backbone 的一层 MTP。
-5. Thinking 与 agentic 能力的提升可能主要来自 post-training；GLM-5.3 就明确沿用 5.2 的 base。
-6. 发布 dtype 与训练 dtype 分开记录；FP4 权重、FP8 激活和 FP4 KV 分别作用于不同内存与计算路径。
+MoE 的 `E=256, k=8, shared=1` 表示一层有 256 个 routed expert，每 token 选 8 个，另有 1 个始终激活的 shared expert。型号中的 `A` 通常表示激活参数量。下文保留各家原有的统计口径，估算部署资源时还要加上单列的组件。
 
 ## 近期发布与结构变化
 
-下面是相对原有 2026-08 快照核实到的更新。其余 family 的经典结构保留在后续表中。
-
-| 发布 / checkpoint | 已核实的结构或口径 | 本仓库的阅读入口 |
+| 模型与一手来源 | 这次更新改变了什么 | 阅读入口 |
 |---|---|---|
-| [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash) | 552B backbone，另有 196B Engram；40 层分成 20+20 的 CED；prefill/decode 激活分别 8B/16B；CSA2、跨层 KV/index 共享、原生图文 | [YOCO 与 CED](./attention/mechanisms/12_cross_layer_kv_yoco.md)、[CSA2](./attention/mechanisms/05_sparse_dsa_frontier.md) |
-| [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next) | 125B / 6B，另计 51B n-gram embedding 与 4B MTP；48 层，GDN:QSA=3:1；gated residual | [hybrid](./attention/mechanisms/11_hybrid.md)、[QSA](./attention/mechanisms/05_sparse_dsa_frontier.md) |
-| [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3) | 官方明确与 5.2 使用同一 base，提升来自 post-training | 本文 GLM family；不重复发明一套骨架 |
-| [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) | 独立的 `glm5_next` 原生多模态 checkpoint；与 5.3 的 `glm_moe_dsa` 区分 | 部署前按各自 config 与官方卡片核对 attention/cache 类型 |
-| [MiMo-V2.6-Pro-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL) | 70 层，60 SWA + 10 global；384 routed experts、top-8；speculative decoder 为 5 层 SWA；另有 MOPD checkpoint | 本文 MiMo family、[投机解码](./speculative_decoding/README.md) |
+| [GLM-5.4](https://huggingface.co/zai-org/GLM-5.4) | 将中间 28 层执行两轮。第二轮复用第一轮的稀疏索引与全局 KV，另存 128 个位置的局部 KV | [Looped Transformer](other_model_components/01_looped_transformer.md) |
+| [MiniMax-M3.1-Flash](https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash) | 前三层也改用 MSA，引入 QAT 和 DSpark | [投机解码](speculative_decoding/06_dflash_dspark.md) |
+| [MiniMax-M4 技术报告](https://arxiv.org/abs/2612.11484) | 68 层均用 MSA2，按 16-token 块选择，结合两层 lookahead 与 MFlashKV | [MSA 与 MSA2](attention/mechanisms/05_sparse_dsa_frontier.md#msa) |
+| [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) | 保留 69 层 KDA，将 24 层 Gated MLA 改为 Gated DSA | [KDA 与 Kimi](attention/mechanisms/09_linear_kda_kimi.md) |
+| [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) | 与首版和 1017 的公开配置一致，发布说明强调并行工具调用与任务耗时 | [CED](attention/mechanisms/12_cross_layer_kv_yoco.md)、[Engram](other_model_components/02_engram.md) |
+| [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | GDN 与 QSA 按 3:1 交替，原生 1M，单列 n-gram 表与 MTP | [Hybrid](attention/mechanisms/11_hybrid.md) |
+| [腾讯 Hy4.1 Flash](https://huggingface.co/tencent/Hy4.1-flash) | IndexPool 与 SWA 交替，配合 LatentMoE、四处 Engram 和独立 drafter | [LatentMoE](moe/03_latentmoe.md)、[条件记忆](other_model_components/02_engram.md) |
+| [Meta Muse Spark Open](https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B) 与 [Glimmer 1.5](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) | Spark Open 采用 816B MoE，Glimmer 1.5 采用 30B 级 dense 主干，分别面向多卡与本地部署 | [KV cache](serving/03_paged_attention_and_kv_cache.md) |
+| [小米 MiMo-V2.6-Pro-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL) | 延续 60 层 SWA 与 10 层全局 attention 的布局，采用 5 层 SWA drafter | [投机解码](speculative_decoding/README.md) |
 
-截至核验日，DeepSeek 还发布了 [Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)，官方将其标为 V4.1-Flash 的 minor update；这里保留架构名并单独注明 checkpoint，不据此推断又有一套新骨架。相应的 [DeepInfer 推理策略](./serving/09_deepinfer.md)已补入 serving 章节。
-
-这里不把尚未发布的后继名称作为已发布模型。Qwen 官方把 Flash-Next 称为后继架构的 experimental preview，这不等于已经发布了完整的 Qwen4 family。
+其中 M4 的架构可以从论文核对，[官方发布仓库](https://github.com/MiniMax-AI/MiniMax-M4)仍将权重列为后续发布。[Kimi K3.2 Flash](https://www.kimi.com/en/blog/kimi-k3-2-flash) 已公布 1M 上下文和原生图像、视频输入，发布时将权重开放列为后续计划。下表只对有公开结构依据的型号列出参数和层数。
 
 ---
 
 ## 1. 代表架构对照
 
-下表保留原有代表模型以对照家族骨架，不按性能排名，也不把较新的小激活版本强行替换较大的前代。2026-08 之后的发布见上表与各 family 补充。
+下表选取每个 family 中便于比较的代表版本。M4 按报告列出，其余新版本按开放 checkpoint 列出。后文保留前代配置，便于看清同一条技术路线上的变化。
 
-| Family | 代表模型 | Total / Active | 层 | Attention | MoE | Context | 相对前代的关键变化 |
+| Family | 代表模型 | Total / Active | 主干层数 | Attention | MoE | Context | 关键变化 |
 |---|---|---|---|---|---|---|---|
-| Kimi | **K3** | 2.8T / 104B | 93 | 69 KDA + 24 Gated MLA；AttnRes | 896 routed, k=16, shared=2（LatentMoE） | 1M | 从全面采用 MLA 换成 hybrid 线性attention，同时更深更稀 |
-| Qwen | **3.8-2.4T-A95B** | 2.4T / 95B | 92 | 3:1 Gated DeltaNet / Gated Attention | 512, k=10+1 shared | 262K（可扩 ~1M） | 第一次把 Qwen-Max 级开源；骨架沿 3.5 |
-| DeepSeek | **V4-Pro** | 1.6T / 49B | 61 | 交错 CSA / HCA；mHC residual | 384 routed, k=6, shared=1；前 3 层 Hash routing | 1M | 弃 MLA，上压缩+稀疏 hybrid；去掉 node-limited routing |
-| GLM | **5.2** | 753B / ~40B | ~80 | DSA + IndexShare（每 4 层共享 indexer） | 256, k=8（5 代骨架） | 1M | 5 代上 DSA；5.2 把 indexer 做成跨层共享以撑 1M |
-| MiniMax | **M3** | ~428B / ~23B | — | MiniMax Sparse Attention (MSA) | 128 routed, k=4, shared=1 | 1M | 从 M2 的满attention回到可扩展稀疏attention；原生多模态 |
-| MiMo | **V2.5-Pro** | 1.02T / 42B | 70 | 60 SWA + 10 全局；GQA | 384, k=8 | 1M | 3 层 MTP；hybrid 窗口/全局 |
-| Hy | **Hy3 preview** | 295B / 21B | 80+1 MTP | GQA 64/8 | 192, k=8 | 256K | 同激活量级里偏「矮胖」；自带 MTP |
-| Llama | **4 Maverick** | 400B / 17B | — | GQA + early fusion 多模态 | 128 routed + shared, k=1 | 1M | 家族第一次 MoE；Scout 用 16E / 10M 窗口 |
-| OpenAI | **gpt-oss-120b** | 117B / 5.1B | 36 | 交替 SWA-128 / full；GQA 64/8 | 128, k=4 | 128K (YaRN) | GPT-2 以来首个开源权重推理模型 |
+| DeepSeek | **V4.1-Flash-1214** | 552B + 196B 表 / 8B prefill、16B decode | 20 + 20 | CSA2、SWA | 384，k=6，shared=1 | 1M | CED 与跨层 KV、索引复用 |
+| Kimi | **K3.1 Pro** | 2.8T / 104B | 93 | 69 KDA + 24 Gated DSA | 896，k=16，shared=2 | 1M | 检索层由 full 改成 token top-k |
+| Qwen | **4-35B-A3B** | 35B / 3B，另计 20B 表和 2B MTP | 40 | 30 GDN + 10 QSA | 256，k=8，shared=1 | 原生 1M | 4-token 选块与 gated residual |
+| GLM | **5.4** | 约 754B，双轮计算见 §5.2 | 78，展开 106 | DSA、跨轮共享、局部窗口 | 256，k=8，shared=1 | 1M | 固定两轮，独立写回 gate |
+| MiniMax | **M4**（报告） | 2.74T / 66B | 68 | 全层 MSA2 | 384，k=4，shared=1 | 1M | 共享 KV 的 MQA 与提前索引 |
+| 腾讯混元 | **Hy4.1 Flash** | 约 220B 含表 / 文本 11.3B | 42 | 12 IndexPool + 30 SWA | 512，k=16，shared=1 | 1M | 4 路 iHC，5 层 DFly2.1 |
+| Meta | **Muse Spark Open** | 816B / 42B | 62 | Gated GQA，128 Q / 16 KV | 256，k=8 | 1M | 文本、图像、视频和音频输入 |
+| Meta | **Muse Glimmer 1.5** | 约 29.6B 含视觉 encoder | 52 | 39 SWA + 13 全局 | dense | 1M | 全局层 KV 量化，局部层保留 16 位精度 |
+| 小米 | **MiMo-V2.6-Pro-RL** | 1.02T / 42B | 70 | 60 SWA + 10 全局 | 384，k=8 | 1M | 5 层 SWA draft |
+| Google | **Gemma 4 26B-A4B** | 26B / 3.8B | 30 | SWA 与全局层交替 | 128，k=8 | 256K | 全局层复用 K 作为 V |
 
-> DeepSeek **V4-Flash**（284B / 13B）不是另一套理念，而是 V4-Pro 的小激活对照版本，它与 Pro 共享主要设计路线。Gemma 4 不进这张「大模型」表，它面向**本地 / 单机**部署，见 §9。
+早期架构对照见 §11 的 Llama、gpt-oss 和 Mixtral。
 
 ---
 
-## 2. DeepSeek：V3 到 V4
+## 2. DeepSeek V3 至 V4.1
 
 官方：V3 [arXiv:2412.19437](https://arxiv.org/abs/2412.19437)；V3.2 [arXiv:2512.02556](https://arxiv.org/abs/2512.02556)；V4 [arXiv:2606.19348](https://arxiv.org/abs/2606.19348) / [HF collection](https://huggingface.co/collections/deepseek-ai/deepseek-v4)。
 
@@ -105,15 +97,21 @@ V4:      CSA(先按 m=4 压 KV，再 DSA) 交错 HCA(按 m'≈128 重压、不�
 
 MoE 侧 V4 仍是 DeepSeekMoE，但 expert 变宽（`moe_intermediate_size=3072`，V3 为 2048）、每 token 少激活 2 个、前几层改 Hash routing。MTP 配置与 V3 相同（1 层）。并行含义：V3 的 `group_limited_topk` 是拓扑参数（见 [集合通信：原语、算法、NCCL 实现与拓扑映射](./hpc/04_collectives.md)）；V4 明确**去掉了跨 node 数约束**，靠并行策略把效率补回来。
 
----
-
 ### 2.3 V4.1 的变化
 
-V4.1 不是简单扩大 V4：全局 KV 从 causal encoder 的边界投影生成，CSA2 进一步规定哪些层共享 KV、哪些层重算 top-k。它把「生成 KV 的计算深度」与「使用 KV 的层数」部分解耦，因此 prefill 和 decode 的激活参数量不再相同。SWA 仍保留逐层局部依赖，需要 bounded replay；不能把整个 decoder 当成无状态读出层。细节见 [YOCO 与 CED](./attention/mechanisms/12_cross_layer_kv_yoco.md)。
+V4.1-Flash 采用 20 层 causal encoder 和 20 层 decoder。长 prompt 的大部分位置只需通过 encoder，decoder 可从边界表示获得全局 KV。局部 SWA 仍有逐层依赖，需要对末尾一段 prompt 做 bounded replay。每个新生成的 token 则要走完整个主干，这使得 prefill 与 decode 的激活参数量分别约为 8B 和 16B。细节见 [YOCO 与 CED](./attention/mechanisms/12_cross_layer_kv_yoco.md)。
 
 Engram 则引入由 token/n-gram 索引的条件记忆。与 MoE 选择并执行 FFN 不同，条件记忆主要查询 embedding 表，再与 hidden state 融合；它增加的参数不能直接按同规模 dense matmul 计算成本估算，也不能因访问稀疏就忽略其存储与搬运成本。参数分项及训练设计见 [V4.1 报告](https://arxiv.org/abs/2609.19969)。
 
-## 3. Kimi：K2 到 K3
+### 2.4 Flash 的两次更新
+
+对比[首版](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json)、[1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json) 和 [1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/config.json) 的 `config.json`，三份文件内容相同。40 层主干中，产生全局 KV 的层号为 2、8、14、20，产生索引的层还包括 24、28、32、36。第 1、14 层各有一个 [Engram](other_model_components/02_engram.md) 模块。上述编号从 0 开始。
+
+配置相同仍然允许权重、训练方法和使用方式变化。[1214 发布说明](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)指出，在总输出长度相近时，并行调用工具可以减少往返次数和等待。对这样的升级，评估应同时记录任务成功率、工具调用轮数和总完成时间。单看 decode token/s 会遗漏工具等待的变化。推理部署另见 [DeepInfer](serving/09_deepinfer.md)。
+
+---
+
+## 3. Kimi K2 至 K3.2
 
 官方：K2 [arXiv:2507.20534](https://arxiv.org/abs/2507.20534) / [GitHub](https://github.com/MoonshotAI/Kimi-K2)；K3 [arXiv:2607.24653](https://arxiv.org/abs/2607.24653) / [HF](https://huggingface.co/moonshotai/Kimi-K3)。
 
@@ -145,9 +143,17 @@ Qwen3.5/3.8: [Gated DeltaNet → MoE] ×3 → [Gated Attention → MoE] ×1
 
 K2.5 / K2.6 / K2.7 的权重形状仍是 K2 这一档（1T-A32B），差别在数据、多模态和对齐，可以不当作新骨架对待。
 
+### 3.1 K3.1 Pro 与 K3.2 Flash
+
+[K3.1 Pro 模型卡](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) 同时记录了两项变化。一项是从 K3 开始的大规模联合 RL，另一项是将原本完整读取历史的 Gated MLA 换成 Gated DSA。两代仍有相同的 93 层布局、7168 hidden size 和 3584 维 MoE latent。
+
+[开放配置](https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json)列出第 4、8、…、92、93 层为 DSA 层，编号从 1 开始。每个 indexer 有 32 个 128 维 query head，top-k 为 2048。长序列下，69 层 KDA 仍用递推状态，24 层 DSA 仍需保留历史以供选择。变化集中在后者每次执行主 attention 时读取多少历史。
+
+[K3.2 Flash 公告](https://www.kimi.com/en/blog/kimi-k3-2-flash)将其定位为更小、更快的独立型号。公告介绍了由 Pro 分解任务、Flash 并行执行的用法，未给出可供复核的层表，因此不能把 Pro 的 69 + 24 布局沿用到 Flash。
+
 ---
 
-## 4. Qwen：3 到 3.8
+## 4. Qwen3 至 Qwen4
 
 官方：Qwen3 [blog](https://qwenlm.github.io/blog/qwen3/) / [HF Qwen3-235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B)；Qwen3.5 [HF 397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B)；Qwen3.8 [HF 2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B)。
 
@@ -169,15 +175,21 @@ Qwen 的跳变不在「更深的 MLA MoE」，而在 **3.5 起换成 Gated Delta
 
 同代还有 **Qwen3.8-27B** 这种 dense 小旗舰（256K），以及更早的 Qwen3 dense 谱（0.6B–32B）和 Qwen3-30B-A3B。理解 3.8 的关键是：激活从 3.5 的 17B 跳到 95B，expert 池仍是 512，变化的是层数、hidden 和 expert 宽度。
 
----
-
 ### 4.1 Flash-Next 的另一条扩展轴
 
 Flash-Next 保留 3:1 的 GDN hybrid，但全局层改成 Qwen Sparse Attention（QSA）：以 4-token micro-block 为选择单位，预算为 512 blocks，即 2048 tokens；它不是把全局层也改成 recurrent state。原生 context 为 262,144，可扩展至 1M，开放 checkpoint 与托管 Flash 的默认窗口分开记录。
 
 其 51B n-gram embedding 独立于 125B 主模型和 4B MTP，适合研究「增加知识容量却不同比例增加每 token matmul」的路线。Gated Residual 进一步改变深度信息的读写方式。上述定义均来自 [官方 model card](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)，不能仅按名称把它当成 2.4T Qwen3.8 的等比例缩小版。
 
-## 5. GLM：4.5 到 5.3
+### 4.2 Qwen4 的开放配置
+
+[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) 把上一节的混合结构放进一个 40 层、hidden size 为 2048 的多模态模型。每 4 层中的前三层为 Gated DeltaNet，最后一层为 QSA。QSA 的主分支有 16 个 query head、2 个 KV head，索引分支有 4 个 query head、1 个 key head。每次至多选 512 个 4-token 块。Gated Residual 使用 4 个分支，瓶颈宽度为 256。
+
+沿用模型卡的统计口径，35B 主模型之外还有 20B bigram / trigram embedding，以及 2B 的单层多步 MTP。12 月 7 日更新只调整 MTP，主模型权重保持不变。部署时可单独跟踪 draft 的接受率与吞吐。[Qwen4-Max](https://qwen.ai/blog?id=qwen4-max) 属于另一型号，这里的层数和参数量仅适用于开放的 35B 版。
+
+---
+
+## 5. GLM-4.5 至 GLM-5.4
 
 官方：GLM-4.5 [arXiv:2508.06471](https://arxiv.org/abs/2508.06471)；GLM-5 [arXiv:2602.15763](https://arxiv.org/abs/2602.15763)；GLM-5.2 [Z.ai blog](https://z.ai/blog/glm-5.2) / [NIM card](https://docs.api.nvidia.com/nim/reference/z-ai-glm-5.2)。
 
@@ -197,72 +209,100 @@ GLM 自己的设计哲学和 DeepSeek / Kimi 相反：**宁可更深、hidden �
 
 5.2 的 IndexShare：每 4 个 transformer 层共享一个轻量 indexer，只在这 4 层的第一层算 top-k，后 3 层复用。官方数字是 1M 上 indexer 相关 FLOPs 降约 **2.9×**。KV 体积并不按同样比例下降——长上下文的瓶颈从算力转移到 KV 容量，这是 serving 侧的关键事实。
 
----
-
 ### 5.1 5.3 与 5.3-Flash
 
 [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3) 的官方卡片明确写明沿用 GLM-5.2 的 base，改进来自 post-training。因此上表中的 5.2 骨架可继续作为这一分支的参考，版本升级不能自动算作 attention 架构升级。5.3-Flash 则是独立发布的原生多模态 `glm5_next` 模型，应按[其自身卡片](https://huggingface.co/zai-org/GLM-5.3-Flash)与配置核对；两个 checkpoint 的许可也应分别查看，不沿用 family 的旧标签。
 
-## 6. MiniMax：Text-01 到 M3
+### 5.2 GLM-5.4 的共享中段
 
-官方：Text-01 / 早期 MiniMax [HF docs](https://huggingface.co/docs/transformers/main/model_doc/minimax)；M2 [arXiv:2605.26494](https://arxiv.org/abs/2605.26494) / [GitHub](https://github.com/MiniMax-AI/MiniMax-M2)；M3 [GitHub](https://github.com/MiniMax-AI/MiniMax-M3) / MSA [arXiv:2606.13392](https://arxiv.org/abs/2606.13392)。
+[官方说明](https://docs.z.ai/guides/llm/glm-5.4)将 GLM-5.4 定位在 750B 量级。[BF16 checkpoint](https://huggingface.co/zai-org/GLM-5.4-BF16) 的 safetensors 合计约 754B 个参数。[文本配置](https://huggingface.co/zai-org/GLM-5.4/blob/main/config.json)中，hidden size 为 6144，前 3 层使用 dense FFN，其余层有 256 个 routed expert，每次选 8 个，另有 1 个 shared expert。模型还带有 24 层视觉 encoder。
 
-这条线的特点是在稀疏与满 attention 之间来回调整：早期用 Lightning Attention 换长上下文，M2 认为质量不够又回到满 attention，M3 通过自研的 MSA 重新把稀疏做对。
-
-| | MiniMax-Text-01 | M2 | **M3** |
-|---|---|---|---|
-| Total / Active | 456B / 45.9B | 230B / 10B | **~428B / ~23B** |
-| Attention | 每 7 层 Lightning + 1 层 softmax | **全层 GQA**（48Q / 8KV） | **MSA**（GQA 骨架上的 block-sparse；论文实验 block=128, keep=16） |
-| MoE | 32 experts（较粗） | 256, k=8 | 128 routed + 1 shared, k=4（config 口径） |
-| 层 | 80 | 62 | — |
-| Context | 训 1M / 推 4M | ~196K | **1M** |
-| 其他 | — | MTP；「mini activations」 | 原生图/视频；官方称 1M 上相对 M2 prefill ~9×、decode ~15×、单 token 算力 ~1/20 |
-
-M2 把激活压到 10B，明确服务 agent 的 plan–act–verify 环。M3 重新提高激活参数量、换用 MSA，并把多模态从第一阶段混训进去。MSA 不是 MLA 那种低秩 KV，而是**在 GQA 上按块选 KV**。
+文本主干由 26 层 prelude、28 层循环段和 24 层 coda 组成。中段两轮执行相同的层权重，每轮末尾用独立 gate 写回。第一轮每 4 层产生一次 top-k，第二轮直接复用对应的选择结果和全局 KV，再增加自己的 128-token 窗口。这样多出了 28 次层计算，却只需要为第二轮增加局部历史。参数驻留、每步计算和缓存容量的推导见 [Looped Transformer](other_model_components/01_looped_transformer.md)。
 
 ---
 
-## 7. Llama：3.1 405B 与 Llama 4
+## 6. MiniMax Text-01 至 M4
 
-官方：[Llama 4 herd blog](https://ai.meta.com/blog/llama-4-multimodal-intelligence/) / [MODEL_CARD](https://github.com/meta-llama/llama-models/blob/main/models/llama4/MODEL_CARD.md)。3.1 405B 是开源 dense 的经典上限，Llama 4 是 Meta 第一次公开 MoE。
+[Text-01](https://huggingface.co/docs/transformers/main/model_doc/minimax) 共 80 层，456B 总参数，每 token 激活约 45.9B。它每 7 层 Lightning Attention 配一层 softmax attention。[M2](https://arxiv.org/abs/2605.26494) 将激活量降到约 10B，总参数为 230B。它的 62 层均使用 GQA，48 个 query head 共享 8 个 KV head。M3 开始保留逐 token 的历史，按块选择要读的 KV。随后两次更新分别改变了采用稀疏 attention 的层数，以及每个稀疏层自己的数据布局。
 
-| | Llama 3.1 405B（经典 dense） | 4 Scout (17B×16E) | **4 Maverick (17B×128E)** |
+| | [M3](https://huggingface.co/MiniMaxAI/MiniMax-M3/blob/main/config.json) | [M3.1 Flash](https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash) | [M4 报告](https://arxiv.org/abs/2612.11484) |
 |---|---|---|---|
-| Total / Active | 405B / 405B | 109B / 17B | **400B / 17B** |
-| MoE | 无 | 16 routed + shared，**top-1** | 128 routed + shared，**top-1** |
-| 层结构 | dense | 交替 dense / MoE | 同左 |
-| 多模态 | 后接 | **early fusion** 原生图文 | 同左 |
-| Context | 128K | **10M** | 1M |
-| 预训练 token | ~15T 量级 | ~40T | ~22T |
-| 发布 | 2024-07 | 2025-04 | 2025-04 |
+| Total / Active | 约 428B / 23B | 约 428B / 23B | 2.74T / 66B |
+| 文本主干 | 60 层，前 3 层 full | 60 层，全层 MSA | 68 层，全层 MSA2，前 4 层 FFN 为 dense |
+| 稀疏层主分支 | GQA，64 Q / 4 KV | 同左 | 128 Q，共享一份 256 维 KV |
+| 选择预算 | 16 块 × 128 token | 同左 | 128 块 × 16 token |
+| MoE | 128 routed，top-4，1 shared | 同左 | 384 routed，top-4，1 shared |
+| Context | 1M | 1M | 1M |
 
-Scout 和 Maverick **激活同为 17B**，所以单 token 算力接近；差别在 expert 池（16 对 128）和窗口。路由是 dropless token-choice，每层**只进 1 个 routed + 1 个 shared**，比 DeepSeek / Qwen 的 k=8–16 粗一个数量级。Behemoth（~2T / 288B active）是教师模型，权重未发布。
+M3.1 Flash 还引入 QAT，并将早期的 EAGLE 类 MTP 换成 DSpark。M4 的主要变化是 [MSA2](attention/mechanisms/05_sparse_dsa_frontier.md#msa) 将选块与读取 KV 的时机分开。第 n 层的索引分支提前两层启动，主分支仍然等到第 n 层才执行。MFlashKV 借这段时间从 SSD 等存储介质取回缺失块。
 
-到 2026-08，Llama 4 在 Arena / AA 上已不是开源第一档，但仍是**西方开源 MoE + 超长窗**的参照系。
+[M4 报告](https://arxiv.org/abs/2612.11484)还描述了多教师 [on-policy distillation](post_train/algorithms/04_opd.md)。先在多个集群训练 28 个领域专长的 RL 模型，再将能力蒸馏到统一模型。这里的 28 个教师是后训练阶段的模型，表中的 384 个 routed expert 才是单层 FFN 的组成部分。
 
 ---
 
-## 8. gpt-oss：OpenAI 的开源推理模型
+## 7. 腾讯混元 Hy3 与 Hy4.1 Flash
 
-官方：[Introducing gpt-oss](https://openai.com/index/introducing-gpt-oss/) / model card [arXiv:2508.10925](https://arxiv.org/abs/2508.10925)。2025-08 发布，Apache 2.0。它的价值不在于 2026 年的榜单排名，而在于回答了「OpenAI 开源了一个什么样的 Transformer」这份常识。
+[Hy3 preview](https://github.com/Tencent-Hunyuan/Hy3-preview) 采用全层 GQA。到了 [Hy4.1 Flash](https://huggingface.co/tencent/Hy4.1-flash)，混元同时调整了历史 KV 的读取方式和 expert 的计算宽度，还将部分参数分给了 Engram。
 
-| | gpt-oss-20b | **gpt-oss-120b** |
+| | Hy3 preview | Hy4.1 Flash |
 |---|---|---|
-| Total / Active | 20.9B / 3.6B | **116.8B / 5.1B** |
-| 层 | 24 | 36 |
-| Residual 宽 | 2880 | 2880 |
-| MoE | 32 experts, k=4，SwiGLU | 128 experts, k=4 |
-| Attention | 交替 **banded SWA (128)** / full；GQA 64Q / 8KV；head dim 64；**attention sink** | 同左 |
-| PE | RoPE + YaRN → 131,072 | 同左 |
-| 发布量化 | MXFP4（20b ~16GB，120b 单卡 80GB 可跑） | 同左 |
+| Total / Active | 295B / 21B，另计 3.8B MTP | 约 220B 含 Engram，文本每 token 激活 11.3B |
+| 主干层数 | 80 | 42，含 1 层 dense 和 41 层 MoE |
+| Hidden / dense FFN | 4096 / 13312 | 3072 / 13824 |
+| Vocab | 120,832 | 120,832 |
+| Attention | GQA，64 Q / 8 KV | MLA，12 层 IndexPool + 30 层 SWA |
+| MoE | 192 experts，top-8 | 512 routed，top-16，1 shared，latent 宽 1536 |
+| Context | 256K | 1M |
+| 投机解码 | 1 层 MTP | 5 层 DFly2.1 |
 
-骨架更接近 GPT-3（Pre-LN、交替局部 / 全局attention）而不是 MLA / DSA 系。5.1B 激活主要降低每 token 计算；权重能装入单卡主要依赖 MXFP4 等存储方式，不能由 active 参数量推断权重显存。
+Hy4.1 Flash 的模型卡分别列出 155.5B 主干、63.5B Engram、0.43B ViT 和 0.85B DFly2.1，合计约 220B。与 DeepSeek-V4.1-Flash 比较时，要注意这里的 220B 已经包含记忆表。
+
+42 层主干先放 2 层 IndexPool，再重复 10 组「3 层 SWA 加 1 层 IndexPool」。SWA 只看最近 512 个位置，IndexPool 则能从长历史中选出至多 2048 个位置。第 1、11、21、31 层还通过 bigram 和 trigram 查询 [Engram 表](other_model_components/02_engram.md)，层号从 0 开始。
 
 ---
 
-## 9. Gemma 4：本地 / 单机开源族
+## 8. Meta Muse
 
-官方：[arXiv:2607.02770](https://arxiv.org/abs/2607.02770)。Apache 2.0；dense 加一个小 MoE。其定位不是和 K3 / V4 竞争总参数规模，而是**单机可部署的多模态 + thinking**。
+Meta 在 2026 年 10 月发布了 [Muse Spark Open](https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B)，12 月又发布了 [Muse Glimmer 1.5](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)。两者都有可下载的权重。Spark Open 采用 Muse Model License，下载前需要申请访问。Glimmer 1.5 的模型卡标注为 Apache 2.0。
+
+| | Muse Spark Open 816B-A42B | Muse Glimmer 1.5 30B |
+|---|---|---|
+| 参数量 | 816B，每 token 激活约 42B | 约 29.6B，含视觉 encoder |
+| 文本主干 | 62 层，hidden 8192 | 52 层，hidden 6656 |
+| FFN | MoE，256 个 expert，top-8 | Dense SwiGLU，中间宽度 19,968 |
+| Attention | Gated GQA，128 Q / 16 KV，head dim 64 | Gated GQA，32 Q / 2 KV，head dim 128 |
+| 输入 | 文本、图像、视频、音频 | 文本、图像、视频 |
+| Context | 1M | 1M，配置上限 1,048,576 |
+| 发布格式 | BF16、NVFP4 | BF16、INT4、NVFP4，另有 GGUF 等分发版本 |
+
+Spark Open 和下一节的 MiMo-V2.6-Pro-RL 都标注每 token 激活约 42B。要估算长上下文的显存开销，还需看有多少层保存完整历史。按 [Spark Open 的架构说明](https://huggingface.co/blog/meta-muse-spark-open)，每个位置跨 62 层需要缓存 2 × 16 × 64 × 62 = 126,976 个 KV 元素。若全部使用 BF16，一个 1,048,576-token 请求仅 KV 就需要约 248 GiB。这是整个模型的合计量，部署时还要按并行方式分摊到各卡。
+
+[Glimmer 1.5 的配置](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/config.json)则每 4 层安排 3 层 SWA 和 1 层全局 attention。39 层 SWA 采用 2048-token 窗口并使用 RoPE，13 层全局 attention 不使用 RoPE。按同样的 BF16 口径，满长时全局层的 KV 约为 13 GiB，局部层合计只有 78 MiB。由此也能理解官方量化版的选择。全局层 KV 使用 NVFP4 或 INT4，局部层 KV 保留 16 位精度。加速生成另有独立的 5 层 [DFlash-2 drafter](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant)，它不计入上表的 52 层文本主干。
+
+---
+
+## 9. 小米 MiMo V2.5 至 V2.6
+
+小米 MiMo 把大部分 attention 层限制在短窗口内，周期性地插入能回看完整历史的全局层。对照 [V2.5-Pro](https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro) 和 [V2.6-Pro-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL)，两代 Pro 的主干布局保持一致，投机解码使用的 draft 则有明显变化。
+
+| | V2.5 | V2.5-Pro | V2.6-Pro-RL |
+|---|---|---|---|
+| Total / Active | 310B / 15B | 1.02T / 42B | 1.02T / 42B |
+| 主干层数 | 48 | 70 | 70 |
+| Hidden | 4096 | 6144 | 6144 |
+| Attention | 39 SWA + 9 全局 | 60 SWA + 10 全局 | 60 SWA + 10 全局 |
+| SWA 窗口 | 128 | 128 | 128 |
+| MoE | 256，top-8 | 384，top-8 | 384，top-8 |
+| 投机解码 | 3 层 MTP | 3 层 MTP | 5 层 SWA，窗口 1024 |
+| Context | 1M | 1M | 1M |
+
+两代 Pro 的主干均采用 GQA，128 个 query head 共享 8 个 KV head，QK 和 V 的 head dimension 分别为 192 和 128。V2.6-Pro-RL 的主干和 drafter 都用了 SWA，窗口却相差 8 倍。主干以 128 个位置为局部窗口，drafter 可以访问最近 1024 个位置，一次前向提出 7 个候选 token，再由主模型并行验证。V2.6 还发布了 [Pro-MOPD](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-MOPD)，比较这两个 checkpoint 时还要区分后训练路径。
+
+---
+
+## 10. Google Gemma 4
+
+[Gemma 4](https://arxiv.org/abs/2607.02770) 面向本地部署，包含多个 dense 型号和一个 MoE 型号。[26B-A4B 的配置](https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json)列出 30 个文本层，每个 MoE 层从 128 个 expert 中选出 8 个。
 
 | | E2B | E4B | 12B | 26B-A4B | 31B |
 |---|---|---|---|---|---|
@@ -276,58 +316,57 @@ Scout 和 Maverick **激活同为 17B**，所以单 token 算力接近；差别�
 
 ---
 
-## 10. 其余主流开源族
+## 11. 其他开源模型族
 
-### 10.1 Hy3（腾讯混元）
+### 11.1 Meta Llama 3.1 与 Llama 4
 
-官方：[README](https://github.com/Tencent-Hunyuan/Hy3-preview)。2026-04 开源。
+[Llama 3.1 405B](https://huggingface.co/meta-llama/Llama-3.1-405B) 是大规模 dense 模型的代表。[Llama 4](https://ai.meta.com/blog/llama-4-multimodal-intelligence/) 将原生图文输入与 MoE 结合，适合观察激活参数量相近时，扩大 expert 池对权重存储的影响。
 
-| | Hy3 preview |
-|---|---|
-| Total / Active | 295B / 21B（另计 MTP 3.8B） |
-| 层 | 80 + 1 MTP |
-| Hidden / FFN | 4096 / 13312 |
-| Attention | GQA 64Q / 8KV，head dim 128 |
-| MoE | 192 experts, k=8 |
-| Context / Vocab | 256K / 120,832 |
-| 精度 | BF16 |
+| | Llama 3.1 405B（经典 dense） | 4 Scout (17B×16E) | **4 Maverick (17B×128E)** |
+|---|---|---|---|
+| Total / Active | 405B / 405B | 109B / 17B | **400B / 17B** |
+| MoE | 无 | 16 routed + shared，**top-1** | 128 routed + shared，**top-1** |
+| FFN | dense | MoE | dense 与 MoE 交替 |
+| 多模态 | 文本模型 | **early fusion** 原生图文 | 同左 |
+| Context | 128K | **10M** | 1M |
+| 预训练 token | ~15T 量级 | ~40T | ~22T |
+| 发布 | 2024-07 | 2025-04 | 2025-04 |
 
-和 V4 / K3 比，Hy3 没有采用 hybrid / 压缩attention，窗口停在 256K；其特点是**以 21B 激活参数量达到接近 32–37B 激活对手模型的水平**，以及配套的推理栈（vLLM / SGLang + MTP）。
+Scout 与 Maverick 每 token 都激活约 17B 参数，但后者有 128 个 routed expert，总权重规模接近前者的 4 倍。[模型卡](https://github.com/meta-llama/llama-models/blob/main/models/llama4/MODEL_CARD.md)还列出了两者不同的预训练规模和上下文长度。Maverick 的 MoE 层让每个 token 使用 1 个 routed expert 和 1 个 shared expert。
 
-### 10.2 MiMo（小米）
+### 11.2 OpenAI gpt-oss
 
-官方：[MiMo-V2.5-Pro](https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro)；最新增补以 [V2.6-Pro-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL) 为准。
+[gpt-oss](https://openai.com/index/introducing-gpt-oss/) 于 2025 年 8 月发布，采用 Apache 2.0。两个型号都交替使用短窗口与全局 attention，主要差异在层数和 expert 池的大小。
 
-| | V2.5 | **V2.5-Pro** |
+| | gpt-oss-20b | **gpt-oss-120b** |
 |---|---|---|
-| Total / Active | 310B / 15B | **1.02T / 42B** |
-| 层 | 48（1 dense + 47 MoE） | 70（1 + 69 MoE） |
-| Hidden | 4096 | 6144 |
-| Attention | 39 SWA + 9 全局 | **60 SWA + 10 全局**；GQA 128/8；QK 192 / V 128 |
-| SWA 窗 | 128 | 128 |
-| MoE | 256, k=8 | 384, k=8；expert inter 2048 |
-| MTP | 3 层 | **3 层** |
-| Context | 1M | 1M |
+| Total / Active | 20.9B / 3.6B | **116.8B / 5.1B** |
+| 层 | 24 | 36 |
+| Residual 宽 | 2880 | 2880 |
+| MoE | 32 experts, k=4，SwiGLU | 128 experts, k=4 |
+| Attention | 交替 **banded SWA (128)** / full；GQA 64Q / 8KV；head dim 64；**attention sink** | 同左 |
+| PE | RoPE + YaRN → 131,072 | 同左 |
+| 发布量化 | MXFP4（20b ~16GB，120b 单卡 80GB 可跑） | 同左 |
 
-和 Qwen / Kimi 的 3:1 线性 / 全局不同，MiMo 是**窗口attention为主、少量全局层**（约 6:1），更接近 Gemma / gpt-oss 的 SWA 传统，但把 MTP 做成 3 层原生模块，而不是 1 层的附属结构。
+[模型卡](https://arxiv.org/abs/2508.10925)中的 120b 每 token 激活约 5.1B 参数。top-4 路由减少每步要执行的 FFN 计算，MXFP4 则降低 expert 权重的常驻显存。估算单卡能否放下整个模型时，仍要从总参数量与存储格式出发。
 
-V2.6-Pro-RL 仍采用 70 层、60 SWA + 10 global、hidden 6144、384 experts / top-8 的主干；其官方表把 speculative decoder 列为 **5 层 SWA、window 1024**，不能继续照抄 V2.5 的 3 层 MTP。V2.6 同时发布 [Pro-MOPD](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-MOPD) 等蒸馏版本，需要把 backbone、post-training 路径和 draft 配置分别比较。
+### 11.3 Mistral Mixtral
 
-### 10.3 Mixtral
-
-[Mixtral 8×7B](https://arxiv.org/abs/2401.04088)（2023-12）是现代开源 MoE 的参照原点：8 个粗 expert、**top-2**、约 47B total / 约 13B active、32K。2026 的旗舰（k=8–16、数百 expert、shared expert、MLA / DSA / 线性attention）几乎都在与它相反的方向上演进——更细、更稀、attention 不再是满 GQA。新模型不必再列 Mixtral 的分数，但「MoE 是稀疏 FFN、attention 仍 dense」这个默认形态就是从它开始确立的。
+[Mixtral 8×7B](https://arxiv.org/abs/2401.04088) 于 2023 年 12 月发布，总参数约 47B，每 token 激活约 13B，支持 32K 上下文。每层有 8 个 expert，router 为每个 token 选择其中 2 个。该层的 GQA 仍会访问全部可见历史。这个例子将两类稀疏性分得很清楚，MoE 选择参与计算的 FFN，sparse attention 选择要读取的历史位置。
 
 ---
 
-## 11. 术语速查
+## 12. 术语速查
 
 | 词 | 一句话 | 往哪看 |
 |---|---|---|
 | **MLA** | 把 KV 压进低秩 latent，decode 用 MQA 模式共享一份压缩 KV | [Attention 机制](./attention/mechanisms/README.md)；V3 是范本 |
-| **DSA** | lightning indexer 先 top-k token，再只对子集做attention；复杂度 $O(Lk)$ | V3.2 / GLM-5 |
+| **DSA** | lightning indexer 选 token，主分支 prefill 为 $O(Lk)$，全量索引仍有二次项 | V3.2、GLM-5、K3.1 Pro |
 | **CSA / HCA** | 先沿序列把每 $m$ / $m'$ 个 KV 压成一条，CSA 再 DSA，HCA 只做重压 | V4 |
 | **Gated DeltaNet / KDA** | 线性attention（递推状态，KV 不随 $L$ 涨）；KDA 是带 channel-wise forget 的 delta-rule | Qwen3.5/3.8、K3 |
-| **MSA** | GQA 上的 block-sparse：按块选 KV，不是低秩压缩 | MiniMax-M3 |
+| [MSA / MSA2](attention/mechanisms/05_sparse_dsa_frontier.md#msa) | 从 GQA 分组选块到所有主 head 共用索引，第二代提前两层选块 | MiniMax-M3、M4 |
+| [Looped Transformer](other_model_components/01_looped_transformer.md) | 沿深度重复执行共享层，分别设计跨轮状态与历史 KV | GLM-5.4 |
+| [Engram](other_model_components/02_engram.md) | 输入 n-gram 确定表地址，上下文控制写入量 | DeepSeek-V4.1-Flash、Hy4.1 Flash |
 | **SWA** | 固定窗口局部attention，通常和少量全局层交替 | gpt-oss、Gemma 4、MiMo |
 | **mHC** | 把 residual 扩成 $n$ 路，并把混合矩阵约束到双随机流形，防止深栈爆炸 | V4；原文 [arXiv:2512.24880](https://arxiv.org/abs/2512.24880) |
 | **AttnRes** | 每层用学到的伪 query 对 embedding 和前块输出做加权，深度上可「回看」 | K3 |
@@ -339,18 +378,19 @@ V2.6-Pro-RL 仍采用 70 层、60 SWA + 10 global、hidden 6144、384 experts / 
 
 ---
 
-## 12. 来源
+## 13. 来源
 
 历史榜单入口（不是本次架构更新依据）：[Artificial Analysis · Large Open Source](https://artificialanalysis.ai/models/open-source/large)、[LMArena](https://arena.ai/leaderboard)。逐条数字以各节链接的 model card / 技术报告为准；V4-Flash 的层数 / hidden / expert 数对齐官方 `config.json` 口径（与 Pro 的 [HF config](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-Base/blob/main/config.json) 同一套字段）。
 
 主要报告：
 
+- [DeepSeek-V4.1-Flash](https://arxiv.org/abs/2609.19969)、[Engram](https://arxiv.org/abs/2601.07372)、[GLM-5.4](https://z.ai/blog/glm-5.4)、[MSA2](https://arxiv.org/abs/2612.07395)、[MiniMax-M4](https://arxiv.org/abs/2612.11484)
 - DeepSeek-V3 [2412.19437](https://arxiv.org/abs/2412.19437)；V3.2 [2512.02556](https://arxiv.org/abs/2512.02556)；V4 [2606.19348](https://arxiv.org/abs/2606.19348)
 - Kimi K2 [2507.20534](https://arxiv.org/abs/2507.20534)；K3 [2607.24653](https://arxiv.org/abs/2607.24653)
 - Qwen3 blog；Qwen3.5 / 3.8 HuggingFace model card
 - GLM-4.5 [2508.06471](https://arxiv.org/abs/2508.06471)；GLM-5 [2602.15763](https://arxiv.org/abs/2602.15763)；GLM-5.2 [z.ai/blog/glm-5.2](https://z.ai/blog/glm-5.2)
 - MiniMax-M2 [2605.26494](https://arxiv.org/abs/2605.26494)；MSA [2606.13392](https://arxiv.org/abs/2606.13392)
 - Llama 4 model card；gpt-oss [2508.10925](https://arxiv.org/abs/2508.10925)；Gemma 4 [2607.02770](https://arxiv.org/abs/2607.02770)
-- Hy3 [GitHub](https://github.com/Tencent-Hunyuan/Hy3-preview)
+- [腾讯混元 Hy4.1 Flash](https://huggingface.co/tencent/Hy4.1-flash)、[Meta Muse Spark Open](https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B)、[Muse Glimmer 1.5](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)、[小米 MiMo-V2.6-Pro-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL)
 
 下一篇：继续读 [Attention 机制](./attention/mechanisms/README.md) 看生产模型里的 attention 变体；MoE 数据通路见 [Expert Parallelism (EP)](./parallel/05_ep/README.md)。

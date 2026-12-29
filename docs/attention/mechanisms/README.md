@@ -72,7 +72,7 @@ decode 每 token 的 attention HBM 流量 = N · (每 token cache 字节) · 层
 | **路线一：sparse** | | |
 | [03 · sparse 路线（一）：静态稀疏与推理期动态稀疏](./03_sparse_static.md) | **静态稀疏与推理期动态稀疏**：sliding window、attention sink 的 softmax 分母论证、Longformer/BigBird 的 pattern taxonomy、layer interleaving（Gemma 2/3、GPT-OSS、Llama 4 chunked+NoPE）、Quest/MInference/H2O 及其局限 | Mistral、Gemma、GPT-OSS、Llama 4、StreamingLLM |
 | [04 · sparse 路线（二）：可训练稀疏](./04_sparse_trainable.md) | **可训练稀疏**：NSA 三分支+独立 sigmoid gate、**压缩 score 复用推出 selection 重要性**（Eq.9/Eq.10 全式+代码）、hardware-aligned 的两个理由、MoBA 的 MoE 式 top-k 路由、InfLLM-V2 对 NSA 的批评 | **NSA**、**MoBA**、InfLLM-V2/MiniCPM4 |
-| [05 · sparse 路线（三）：DSA 与 DeepSeek-V4 的 CSA/HCA](./05_sparse_dsa_frontier.md) | **前沿稀疏**：DSA 的 lightning indexer（ReLU/FP8/MQA-shared key）、两阶段 KL 蒸馏与梯度 detach 的设计、DeepSeek-V4 的 CSA/HCA「先压缩再选择」 | **DeepSeek-V3.2**、**DeepSeek-V4** |
+| [05 · sparse 路线（三）：动态索引与 KV 压缩](./05_sparse_dsa_frontier.md) | DSA 的逐 token 选择与 KL 蒸馏，CSA、HCA 与 CSA2 的历史压缩和复用，QSA、MSA 与 MSA2 的块级选择 | DeepSeek-V3.2 / V4 / V4.1、Qwen4、MiniMax-M3 / M4 |
 | **路线二：linear** | | |
 | [06 · linear 路线（一）：kernel trick、RNN 等价与三种计算形式](./06_linear_foundation.md) | **基础形式**：kernel trick 与结合律重排、linear attention 就是 RNN、**parallel / recurrent / chunkwise 三形式**（chunkwise 是现代实现的全部）、朴素 linear attention 为什么打不过 softmax 的五个理由 | Katharopoulos 2020 |
 | [07 · linear 路线（二）：衰减机制的演进](./07_linear_decay_gating.md) | **衰减谱系**：RetNet 固定 $\gamma$、Lightning Attention 的 left/right product、Mamba-2/SSD 与**半可分离矩阵**、GLA 的通道级门控与二级分块 | RetNet、MiniMax-01、Mamba-2、GLA |
@@ -83,7 +83,7 @@ decode 每 token 的 attention HBM 流量 = N · (每 token cache 字节) · 层
 | [11 · 混合模式：层比例、NoPE 与正反证据](./11_hybrid.md) | **混合模式**：层间混合 vs 层内并行、3:1 从哪来、NoPE 为什么是混合架构的关键、**正反方证据**（Kimi K3 2.8T 成功 vs MiniMax-M2 回退全attention）、完整决策表 | Kimi Linear/K3、Qwen3-Next/3.5、MiniMax-01/M2、Nemotron-H、Jamba、Falcon-H1 |
 | [12 · YOCO 与跨层 KV 复用](./12_cross_layer_kv_yoco.md) | self/cross-decoder、prefill early exit、CLA、CED 与 SWA replay 的边界 | YOCO、DeepSeek-V4.1 |
 
-建议的阅读顺序是：先读本文建立整体框架，再读 01 和 02，把基础以及位置编码、数值稳定这两个「本身不是机制、却决定机制能否落地」的主题铺平。之后按兴趣分两条线：想理解 DeepSeek 的工作依次读 03、04、05；想理解 Kimi 的工作依次读 06、07、08、09。10 集中讲清楚「门控」这个反复出现的概念，11 回到工程决策，12 解释跨层历史复用。训练的多卡扩展见 [sparse CP](../../parallel/04_cp/05_sparse_attention_cp.md) 与 [KCP](../../parallel/04_cp/06_linear_attention_kcp.md)。kernel 侧的 flash 实现在 [05 · Flash Sparse Attention](../fa/05_flash_sparse_attention.md) 与 [06 · Flash Linear Attention](../fa/06_flash_linear_attention.md)。
+建议的阅读顺序是：先读本文建立整体框架，再读 01 和 02，把基础以及位置编码、数值稳定这两个「本身不是机制、却决定机制能否落地」的主题铺平。之后按兴趣分两条线：沿 sparse 路线读 03、04、05，比较按位置、按块与按压缩条目选择历史的差异。Kimi 的线性路线见 06、07、08、09。10 集中讲清楚「门控」这个反复出现的概念，11 回到工程决策，12 解释跨层历史复用。训练的多卡扩展见 [sparse CP](../../parallel/04_cp/05_sparse_attention_cp.md) 与 [KCP](../../parallel/04_cp/06_linear_attention_kcp.md)。kernel 侧的 flash 实现在 [05 · Flash Sparse Attention](../fa/05_flash_sparse_attention.md) 与 [06 · Flash Linear Attention](../fa/06_flash_linear_attention.md)。
 
 ## 4. Taxonomy：三个正交的轴
 
@@ -112,7 +112,7 @@ flowchart LR
 | | 静态（只看位置） | 动态·启发式（无参数打分） | 动态·学习（有参数打分） |
 |---|---|---|---|
 | **token 粒度** | sliding window、attention sink | H2O、SnapKV（KV eviction） | **DSA**（lightning indexer） |
-| **block 粒度** | Longformer、BigBird、Llama 4 chunked | Quest（channel-wise min-max 上界）、MInference、**MoBA**（mean-pooled key）、InfLLM-V2（semantic kernel） | **NSA**（压缩分支的 MLP $\varphi$，score 复用） |
+| **block 粒度** | Longformer、BigBird、Llama 4 chunked | Quest（channel-wise min-max 上界）、MInference、**MoBA**（mean-pooled key）、InfLLM-V2（semantic kernel） | **NSA**（压缩分支的 MLP $\varphi$，score 复用）、[MSA 与 MSA2](05_sparse_dsa_frontier.md#msa) |
 | **压缩粒度** | —— | —— | NSA 的 cmp 分支、**DeepSeek-V4 的 CSA/HCA** |
 
 > 这里有一个值得注意的张力：NSA 论证「必须 blockwise 才能对齐硬件」，DSA 随后照样做了 token 级选择，并且仍然拿到了加速——办法是把 group-consistency 推到极限，即利用 MLA 的 MQA mode 让一个 latent 被所有 head 共享。由此得到的教训是：真正重要的不是 contiguity 本身，而是一个 KV entry 被多少个 query 共享；contiguity 只是 NSA 在 GQA 约束下实现共享的路径。详见 [`04`](./04_sparse_trainable.md) §5 与 [`05`](./05_sparse_dsa_frontier.md) §3。
@@ -170,6 +170,11 @@ NSA 支持「必须原生训练」的量化论据是：top-20% 的 attention 只
 | Kimi K2 / K2.5 | MLA，**64** q head（V3 是 128） | —— | —— | —— | decoupled RoPE θ=50k + YaRN + **QK-Clip** |
 | **Kimi Linear 48B-A3B** | MLA + **NoPE** → 推理退化成纯 MQA | —— | **KDA** | **3:1**（27 层 = 20 KDA + 7 MLA，末层 MLA） | **NoPE on all MLA** |
 | **Kimi K3 2.8T-A104B** | **Gated MLA** + NoPE | —— | KDA（lower-bounded decay） | **3:1**（93 层 = 69 KDA + 24 MLA，末层 MLA） | 全 NoPE |
+| [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) | Gated DSA | token top-k 2048 | KDA | 69 KDA + 24 DSA | index RoPE dim 0 |
+| [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) | GQA 16/2 | QSA，512 个 4-token 块 | GDN | 30 GDN + 10 QSA | QSA 旋转 64 维 |
+| [GLM-5.4](../../other_model_components/01_looped_transformer.md) | MLA | DSA，跨轮复用索引与 KV | —— | 28 层重复两轮，第二轮另存 SWA | RoPE 64 维 |
+| [MiniMax-M3](05_sparse_dsa_frontier.md#msa) | GQA 64/4 | MSA，16 个 128-token 块 | —— | 前 3 层 full，其余 MSA | partial RoPE 64 维 |
+| [MiniMax-M4](05_sparse_dsa_frontier.md#msa) | 128 个 query head 共用 256 维 KV | MSA2，128 个 16-token 块 | —— | 68 层全用 MSA2 | K 旋转 64 维，V 不旋转 |
 | **MiniMax-Text-01** | GQA-8 | —— | **Lightning Attention-2** | **7:1**（80 层） | partial RoPE 0.5 |
 | **MiniMax-M2** | GQA-8 + QK-Norm | —— | **无（回退全attention）** | —— | RoPE θ=5M |
 | Nemotron-H 8B / 56B | GQA-8 | —— | **Mamba-2** | 4/52 层 / 10/118 层是 attention | **NoPE** |
@@ -230,6 +235,7 @@ Kimi Linear 论文中「节省 75% KV cache」的说法由此而来：27 层里�
 | **MoBA** | Lu et al., *Mixture of Block Attention*, 2025 | [arXiv:2502.13189](https://arxiv.org/abs/2502.13189) |
 | **DSA** | DeepSeek-AI, *DeepSeek-V3.2*, 2025 | [arXiv:2512.02556](https://arxiv.org/abs/2512.02556) |
 | **CSA/HCA** | DeepSeek-AI, *DeepSeek-V4*, 2026 | [arXiv:2606.19348](https://arxiv.org/abs/2606.19348) |
+| MSA / MSA2 | MiniMax，2026 | [MSA](https://arxiv.org/abs/2606.13392)、[MSA2](https://arxiv.org/abs/2612.07395)、[M4](https://arxiv.org/abs/2612.11484) |
 | linear attention | Katharopoulos et al., *Transformers are RNNs*, 2020 | [arXiv:2006.16236](https://arxiv.org/abs/2006.16236) |
 | RetNet | Sun et al., 2023 | [arXiv:2307.08621](https://arxiv.org/abs/2307.08621) |
 | **GLA / FlashLinearAttention** | Yang et al., 2024 | [arXiv:2312.06635](https://arxiv.org/abs/2312.06635) |

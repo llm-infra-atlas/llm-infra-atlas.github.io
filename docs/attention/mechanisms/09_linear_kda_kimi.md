@@ -489,6 +489,7 @@ $$
 | **Kimi K2 / K2.5**（[arXiv:2507.20534](https://arxiv.org/abs/2507.20534)） | **全 MLA，无线性attention** | 复用 DeepSeek-V3 建模代码（`architectures: DeepseekV3ForCausalLM`），61 层全 MLA，RoPE θ=50k + YaRN，128K。创新在 **MuonClip** 与 MoE 稀疏度，不在attention |
 | **Kimi Linear 48B-A3B** | **KDA : MLA(NoPE) = 3:1** | 研究/验证模型，1M |
 | **Kimi K3 2.8T-A104B** | **KDA : Gated MLA(NoPE) = 3:1** | 生产模型，1M |
+| [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) | 69 KDA + 24 Gated DSA | 延续 K3 的层位置，检索层改用 [DSA](05_sparse_dsa_frontier.md)，top-k 为 2048 |
 | **MoBA** | 稀疏，不是线性 | 属于 [`04`](./04_sparse_trainable.md)。"已部署支撑 Kimi 的长上下文请求"——但那是 serving 侧，不是 K2 这个**模型**的架构 |
 
 > 值得留意的一点：Moonshot 同时押注了两条路线——MoBA（稀疏，部署在 serving）和 KDA（线性，写进模型架构）。而它发布的旗舰模型 K2 用的是纯 MLA，K3 才切到 KDA。**研究架构、serving 优化、发布模型是三条独立的时间线。**

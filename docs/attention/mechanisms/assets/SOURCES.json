@@ -386,5 +386,21 @@
       "docs/attention/mechanisms/05_sparse_dsa_frontier.md"
     ],
     "notes": "原始下载时间未留存；recorded 为本次来源补录日期。 历史裁剪、缩放或格式转换情况未确认。 已定位来源页面；原图直链未确认。"
+  },
+  {
+    "file": "arxiv/2612.07395_msa2.png",
+    "title": "MSA2 的跨层预取与两条分支",
+    "source": "https://arxiv.org/abs/2612.07395v1",
+    "image_url": "https://arxiv.org/pdf/2612.07395v1#page=1",
+    "retrieved": "2026-12-28",
+    "sha256": "f40484866e1e825e9bd882c7e8ec9faebfaac860d6f57c631c8ee38cef1fa96f",
+    "recorded": "2026-12-28",
+    "modification": "从论文 PDF 渲染并裁去页边及正文，保留原图。",
+    "provenance": "pdf_crop",
+    "arxiv_id": "2612.07395",
+    "figure_from_caption": "1",
+    "references": [
+      "docs/attention/mechanisms/05_sparse_dsa_frontier.md"
+    ]
   }
 ]

@@ -41,8 +41,8 @@
 | [Attention](docs/attention/README.md) | 两条线索：FlashAttention 系列的 kernel 实现（IO-aware tiling、FA2/FA3/FA4、稀疏与线性变体）；attention 机制的演进（MHA→MLA、稀疏、线性、混合） |
 | [MoE](docs/moe/README.md) | 架构视角：MoE 定义、细粒度专家、LatentMoE、三条负载均衡路线；算子视角：grouped GEMM、DeepEP 通信 kernel、MegaMoE 融合 kernel |
 | [多模态](docs/multimodal/README.md) | 视觉/音频如何变成 token 进入 LLM：对比预训练、encoder、经典 VLM、融合与 connector、生成器；以及多模态带来的异构、变长、冗余三类系统问题 |
-| [Residual](docs/residual/README.md) | 残差连接与 Norm 放置的经典结论，以及 Hyper-Connections、attention residual 等近期工作 |
 | [Speculative Decoding](docs/speculative_decoding/README.md) | 用 draft-then-verify 无损加速 decode：token tree、draft 方法谱系、MTP、EAGLE，以及 serving 中的落地 |
+| [其他模型组件](docs/other_model_components/README.md) | [Residual](docs/other_model_components/residual/README.md) 讲层间信息传递，[Looped Transformer](docs/other_model_components/01_looped_transformer.md) 讲共享权重与跨轮 KV，[Engram](docs/other_model_components/02_engram.md) 讲 n-gram 查表、门控与预取 |
 
 ### 训推系统
 
